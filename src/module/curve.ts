@@ -1,52 +1,7 @@
 import { CanvasContext } from '../types/contextType';
-import { CurveAdjustmentState, CurvePoint } from '../types/curveType';
+import { CurveAdjustmentState, CurvePoint, CurveLookupTable, CurveChannel } from '../types/curveType';
 import { useUndoRedoStore } from '../store/undoRedoStore';
-
-/**
- * 应用曲线调整到图像
- * @param canvasContext Canvas上下文
- * @param curveState 曲线调整状态
- */
-export function applyCurveAdjustment(canvasContext: CanvasContext, curveState: CurveAdjustmentState): void {
-  if (!canvasContext.isValid()) {
-    console.error('Canvas or context is invalid');
-    return;
-  }
-
-  const canvas = canvasContext.getCanvas().value!;
-  const ctx = canvasContext.getContext().value!;
-  const undoRedoStore = useUndoRedoStore();
-  
-  try {
-    // 获取图像数据
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const data = imageData.data;
-    
-    // 创建查找表，用于快速查询曲线值
-    const redLookupTable = createLookupTable(curveState.redCurve);
-    const greenLookupTable = createLookupTable(curveState.greenCurve);
-    const blueLookupTable = createLookupTable(curveState.blueCurve);
-    
-    // 应用曲线调整到每个像素
-    for (let i = 0; i < data.length; i += 4) {
-      // 应用曲线调整到RGB通道
-      data[i] = redLookupTable[data[i]];
-      data[i + 1] = greenLookupTable[data[i + 1]];
-      data[i + 2] = blueLookupTable[data[i + 2]];
-    }
-    
-    // 将调整后的数据放回画布
-    ctx.putImageData(imageData, 0, 0);
-    
-    // 保存当前状态到历史记录
-    const updatedImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    undoRedoStore.saveCanvasState(updatedImageData);
-    
-    console.log('Curve adjustment applied successfully');
-  } catch (error) {
-    console.error('Failed to apply curve adjustment:', error);
-  }
-}
+import { useCurveStore } from '../store/curveStore';
 
 /**
  * 创建曲线查找表
@@ -110,23 +65,60 @@ function interpolateCurvePoint(points: CurvePoint[], input: number): number {
 }
 
 /**
+ * 应用曲线调整到图像
+ * @param canvasContext Canvas上下文
+ * @param curveState 曲线调整状态
+ */
+export function applyCurveAdjustment(canvasContext: CanvasContext, curveState: CurveAdjustmentState): void {
+  if (!canvasContext.isValid()) {
+    console.error('Canvas or context is invalid');
+    return;
+  }
+
+  const canvas = canvasContext.getCanvas().value!;
+  const ctx = canvasContext.getContext().value!;
+  
+  try {
+    // 获取图像数据
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    
+    // 创建查找表，用于快速查询曲线值
+    const redLookupTable = createLookupTable(curveState.redCurve);
+    const greenLookupTable = createLookupTable(curveState.greenCurve);
+    const blueLookupTable = createLookupTable(curveState.blueCurve);
+    
+    // 应用曲线调整到每个像素
+    for (let i = 0; i < data.length; i += 4) {
+      // 应用曲线调整到RGB通道
+      data[i] = redLookupTable[data[i]];     // R
+      data[i + 1] = greenLookupTable[data[i + 1]]; // G
+      data[i + 2] = blueLookupTable[data[i + 2]];  // B
+      // data[i + 3] 是 alpha 通道，保持不变
+    }
+    
+    // 将调整后的数据放回画布
+    ctx.putImageData(imageData, 0, 0);
+  } catch (error) {
+    console.error('Failed to apply curve adjustment:', error);
+  }
+}
+
+/**
  * 获取默认曲线状态（线性）
  */
 export function getDefaultCurveState(): CurveAdjustmentState {
   return {
     redCurve: [
       { input: 0, output: 0 },
-      { input: 128, output: 128 },
       { input: 255, output: 255 }
     ],
     greenCurve: [
       { input: 0, output: 0 },
-      { input: 128, output: 128 },
       { input: 255, output: 255 }
     ],
     blueCurve: [
       { input: 0, output: 0 },
-      { input: 128, output: 128 },
       { input: 255, output: 255 }
     ]
   };
@@ -173,7 +165,6 @@ export function createPresetCurve(type: string): CurvePoint[] {
     default:
       return [
         { input: 0, output: 0 },
-        { input: 128, output: 128 },
         { input: 255, output: 255 }
       ];
   }

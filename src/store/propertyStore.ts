@@ -14,7 +14,7 @@ import { VarletStyle } from '../types/varletStyleType';
 export const usePropertyStore = defineStore('propertyStore', {
   state: () => ({
     // 工具相关状态
-    selectedTool: DrawingToolType.Brush,
+    selectedTool: DrawingToolType.BRUSH,
     selectedColor: '#000000',
     selectedParameter: 'Brush',
     selectVarletStyle: VarletStyle.md3Light as VarletStyle,
@@ -25,9 +25,9 @@ export const usePropertyStore = defineStore('propertyStore', {
     eraserSize: 10,
     
     // 图像调整参数
-    brightness: 50,    // 0-100
+    brightness: 50,    // 30-70（更温和的调整范围）
     contrast: 0,       // -100 to 100
-    saturation: 0,     // -100 to 100
+    saturation: 0,     // -50 to 50（更温和的调整范围）
     exposure: 0,       // -100 to 100
     rotation: 0,       // 0-360
     intensity: 1,      // 锐化强度
@@ -59,18 +59,30 @@ export const usePropertyStore = defineStore('propertyStore', {
     
     // 水印参数
     watermarkOption: {
-      text: 'watermark',
-      fontSize: 20,
+      type: 'text',
+      text: '水印',
+      fontSize: 24,
       color: '#000000',
-      opacity: 0.5,
-      position: { x: 100, y: 100 },
+      opacity: 50,
+      position: 'bottom-right',
+      font: 'Arial',
+      rotate: 0
     } as WatermarkOptions,
     
     // 曲线调整
     curveAdjustment: {
-      redCurve: [{ input: 0, output: 0 }, { input: 128, output: 128 }, { input: 255, output: 255 }],
-      greenCurve: [{ input: 0, output: 0 }, { input: 128, output: 128 }, { input: 255, output: 255 }],
-      blueCurve: [{ input: 0, output: 0 }, { input: 128, output: 128 }, { input: 255, output: 255 }],
+      redCurve: [
+        { input: 0, output: 0 },
+        { input: 255, output: 255 }
+      ],
+      greenCurve: [
+        { input: 0, output: 0 },
+        { input: 255, output: 255 }
+      ],
+      blueCurve: [
+        { input: 0, output: 0 },
+        { input: 255, output: 255 }
+      ]
     } as CurveAdjustmentState,
     
     // 色调映射
@@ -190,13 +202,12 @@ export const usePropertyStore = defineStore('propertyStore', {
     },
     
     // 曲线调整
-    updateCurve(channel: 'red' | 'green' | 'blue', index: number, value: number) {
-      if (channel === 'red') {
-        this.curveAdjustment.redCurve[index].output = value;
-      } else if (channel === 'green') {
-        this.curveAdjustment.greenCurve[index].output = value;
-      } else if (channel === 'blue') {
-        this.curveAdjustment.blueCurve[index].output = value;
+    updateCurveAdjustment(state: CurveAdjustmentState) {
+      // 确保传入的状态包含所有必要的曲线数组
+      if (state.redCurve && state.greenCurve && state.blueCurve) {
+        this.curveAdjustment = { ...state };
+      } else {
+        console.error('updateCurveAdjustment: 无效的曲线状态');
       }
     },
     

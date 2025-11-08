@@ -14,7 +14,7 @@ export function applyToneMapping(canvasContext: CanvasContext, config: ToneMappi
   }
 
   const canvas = canvasContext.getCanvas().value!;
-  const ctx = canvasContext.getContext().value!;
+    const ctx = canvasContext.getContext().value!;
   const undoRedoStore = useUndoRedoStore();
   
   try {

@@ -109,8 +109,8 @@ export function loadImageFromFile(canvasContext: CanvasContext, file: File): Pro
       return;
     }
 
-    const canvas = canvasContext.getCanvas().value;
-    const ctx = canvasContext.getContext().value;
+    const canvas = canvasContext.getCanvas().value!;
+    const ctx = canvasContext.getContext().value!;
     
     if (!canvas || !ctx) {
       console.error('Canvas or context object is null');

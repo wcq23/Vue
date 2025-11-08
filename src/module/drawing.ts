@@ -12,19 +12,15 @@ let currentSize = 10;
 /**
  * 开始绘图
  */
-export function startDrawing(e: MouseEvent, canvasContext: CanvasContext, tool: 'brush' | 'eraser', color: string, size: number): void {
+export function startDrawing(e: MouseEvent, canvasContext: CanvasContext, tool: 'brush' | 'eraser', color: string, size: number, opacity: number = 100): void {
   if (!canvasContext.isValid()) return;
 
   const canvas = canvasContext.getCanvas().value!;
   const ctx = canvasContext.getContext().value!;
   
-  // 计算鼠标在画布上的坐标（考虑缩放）
-  const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
-  
-  lastX = (e.clientX - rect.left) * scaleX;
-  lastY = (e.clientY - rect.top) * scaleY;
+  // 从模拟事件中获取坐标（注意：这些坐标已经是相对于画布的坐标）
+  lastX = e.clientX;
+  lastY = e.clientY;
   
   isDrawing = true;
   currentTool = tool;
@@ -35,6 +31,9 @@ export function startDrawing(e: MouseEvent, canvasContext: CanvasContext, tool: 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.lineWidth = size;
+  
+  // 设置不透明度（将0-100的范围转换为0-1）
+  ctx.globalAlpha = opacity / 100;
   
   if (tool === 'brush') {
     ctx.strokeStyle = color;
@@ -57,13 +56,9 @@ export function draw(e: MouseEvent, canvasContext: CanvasContext): void {
   const canvas = canvasContext.getCanvas().value!;
   const ctx = canvasContext.getContext().value!;
   
-  // 计算鼠标在画布上的坐标
-  const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
-  
-  const currentX = (e.clientX - rect.left) * scaleX;
-  const currentY = (e.clientY - rect.top) * scaleY;
+  // 从模拟事件中获取坐标（注意：这些坐标已经是相对于画布的坐标）
+  const currentX = e.clientX;
+  const currentY = e.clientY;
   
   // 绘制线条
   ctx.lineTo(currentX, currentY);
@@ -87,14 +82,14 @@ export function stopDrawing(canvasContext: CanvasContext): void {
   // 结束路径
   ctx.closePath();
   
-  // 重置合成操作
+  // 重置合成操作和不透明度
   ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1.0;
   
   isDrawing = false;
   
   // 保存当前状态到历史记录
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  undoRedoStore.saveCanvasState(imageData);
+  undoRedoStore.saveCanvasState(canvas, ctx);
 }
 
 /**

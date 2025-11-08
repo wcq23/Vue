@@ -4,7 +4,7 @@ import { useUndoRedoStore } from '../store/undoRedoStore';
 /**
  * 调整图像饱和度
  * @param canvasContext Canvas上下文
- * @param saturation 饱和度值，范围-100到100，默认0为原始饱和度
+ * @param saturation 饱和度值，范围-50到50，默认0为原始饱和度（调整范围更温和）
  */
 export function adjustSaturation(canvasContext: CanvasContext, saturation: number): void {
   if (!canvasContext.isValid()) {
@@ -22,9 +22,9 @@ export function adjustSaturation(canvasContext: CanvasContext, saturation: numbe
     const data = imageData.data;
     
     // 计算饱和度调整因子
-    // 当saturation为100时，factor为2.0（饱和度翻倍）
-    // 当saturation为-100时，factor为0.0（灰度图）
-    const factor = 1 + saturation / 100;
+    // 当saturation为50时，factor为1.5（饱和度增加50%）
+    // 当saturation为-50时，factor为0.5（饱和度减少50%）
+    const factor = 1 + saturation / 200;
     
     // 遍历像素并调整饱和度
     for (let i = 0; i < data.length; i += 4) {
@@ -59,7 +59,8 @@ export function adjustSaturation(canvasContext: CanvasContext, saturation: numbe
  * 这个函数可以被其他模块复用
  */
 export function applySaturationToPixels(pixels: Uint8ClampedArray, saturation: number): void {
-  const factor = 1 + saturation / 100;
+  // 使用更温和的调整因子（范围缩小为-50% 到 50%）
+  const factor = 1 + saturation / 200;
   
   for (let i = 0; i < pixels.length; i += 4) {
     const r = pixels[i];

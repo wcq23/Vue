@@ -74,7 +74,7 @@
       <aside class="tool-panel">
         <ToolBar 
           :current-tool="currentTool"
-          @tool-change="handleToolChange"
+          @tool-selected="handleToolChange"
         />
       </aside>
       
@@ -90,25 +90,34 @@
       <aside class="property-panel-container">
         <PropertyPanel 
           :current-tool="currentTool"
-        />
+        v-if="currentTool !== null" />
+        <div class="no-property-panel" v-else>
+          <p>请选择一个工具以查看属性</p>
+        </div>
       </aside>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useUndoRedoStore } from './store/undoRedoStore';
+import { usePropertyStore } from './store/propertyStore';
 import { toolManager } from './module/tools';
 import ToolBar from './components/ToolBar.vue';
 import Canvas from './components/Canvas.vue';
 import PropertyPanel from './components/PropertyPanel.vue';
 import type { ToolType } from './types/toolType';
+import { DrawingToolType } from './types/toolType';
+import { AdjustmentToolType, EditToolType, OneClickActionToolType } from './types/toolType';
 
 // 响应式引用
-const currentTool = ref<ToolType | null>(null);
+const currentTool = ref<ToolType>(DrawingToolType.BRUSH);
 const fileInput = ref<HTMLInputElement>();
 const canvasRef = ref<InstanceType<typeof Canvas>>();
+
+// 状态管理
+const propertyStore = usePropertyStore();
 
 // 状态管理
 const undoRedoStore = useUndoRedoStore();
@@ -129,6 +138,53 @@ const canRedo = computed(() => undoRedoStore.canRedo);
  */
 function handleToolChange(tool: ToolType) {
   currentTool.value = tool;
+  // 更新工具管理器中的当前工具
+  toolManager.setTool(tool);
+  // 更新属性商店中的选中工具
+  switch (tool) {
+    case DrawingToolType.BRUSH:
+    case DrawingToolType.ERASER:
+      if (propertyStore.updateTool) {
+        propertyStore.updateTool(tool as any);
+      }
+      break;
+    case AdjustmentToolType.HSL:
+    case AdjustmentToolType.BRIGHTNESS:
+    case AdjustmentToolType.CONTRAST:
+    case AdjustmentToolType.SATURATION:
+    case AdjustmentToolType.CURVE:
+    case AdjustmentToolType.TONE_MAPPING:
+      if (propertyStore.applyAdjustment) {
+        propertyStore.applyAdjustment(tool as AdjustmentToolType);
+      }
+      break;
+    case EditToolType.CROP:
+    case EditToolType.WATERMARK:
+      if (propertyStore.applyEditTool) {
+        propertyStore.applyEditTool(tool as EditToolType);
+      }
+      break;
+    case OneClickActionToolType.BEAUTIFY:
+      if (propertyStore.applyEffect) {
+        propertyStore.applyEffect(tool as OneClickActionToolType);
+      }
+      break;
+    // 灰度、反相、旋转和翻转工具现在通过PropertyPanel中的UI来触发，不再在这里直接调用
+    case OneClickActionToolType.GRAYSCALE:
+    case OneClickActionToolType.INVERT:
+    case OneClickActionToolType.ROTATE_LEFT:
+    case OneClickActionToolType.ROTATE_RIGHT:
+    case OneClickActionToolType.FLIP_HORIZONTAL:
+    case OneClickActionToolType.FLIP_VERTICAL:
+      // 只设置状态，不直接调用方法，让PropertyPanel中的UI来处理
+      break;
+    default:
+      if (propertyStore.updateTool) {
+        propertyStore.updateTool(tool as any);
+      }
+      break;
+  }
+  console.log(`工具已选择: ${tool}`);
 }
 
 /**
@@ -175,7 +231,8 @@ async function handleFileUpload(event: Event) {
  */
 function handleSaveAs() {
   try {
-    toolManager.saveImage('edited-image', 'png');
+    // 调用保存功能，将以.img扩展名保存图片
+    toolManager.saveImage('edited-image');
   } catch (error) {
     console.error('保存图片失败:', error);
     alert('保存图片失败，请重试');
@@ -183,22 +240,34 @@ function handleSaveAs() {
 }
 
 /**
- * 处理撤销操作
- */
-function handleUndo() {
-  if (undoRedoStore.canUndo) {
-    toolManager.undo();
+   * 处理撤销操作
+   */
+  function handleUndo() {
+    console.log('撤销按钮被点击');
+    console.log(`撤销前状态: canUndo=${undoRedoStore.canUndo}, currentIndex=${undoRedoStore.currentIndex}, history.length=${undoRedoStore.history.length}`);
+    if (undoRedoStore.canUndo) {
+      const result = toolManager.undo();
+      console.log(`撤销操作结果: ${result}`);
+      console.log(`撤销后状态: canUndo=${undoRedoStore.canUndo}, canRedo=${undoRedoStore.canRedo}`);
+    } else {
+      console.log('撤销操作被阻止: 没有可撤销的操作');
+    }
   }
-}
 
-/**
- * 处理重做操作
- */
-function handleRedo() {
-  if (undoRedoStore.canRedo) {
-    toolManager.redo();
+  /**
+   * 处理重做操作
+   */
+  function handleRedo() {
+    console.log('重做按钮被点击');
+    console.log(`重做前状态: canRedo=${undoRedoStore.canRedo}, currentIndex=${undoRedoStore.currentIndex}, history.length=${undoRedoStore.history.length}`);
+    if (undoRedoStore.canRedo) {
+      const result = toolManager.redo();
+      console.log(`重做操作结果: ${result}`);
+      console.log(`重做后状态: canUndo=${undoRedoStore.canUndo}, canRedo=${undoRedoStore.canRedo}`);
+    } else {
+      console.log('重做操作被阻止: 没有可重做的操作');
+    }
   }
-}
 
 /**
  * 清除画布
@@ -213,7 +282,11 @@ function handleClearCanvas() {
  * 初始化应用
  */
 onMounted(() => {
-    // 撤销重做历史会自动初始化
+  // 设置默认工具
+  toolManager.setTool(currentTool.value);
+  if (propertyStore.updateTool) {
+    propertyStore.updateTool(currentTool.value as any);
+  }
   
   // 监听键盘快捷键
   document.addEventListener('keydown', (e) => {
@@ -381,6 +454,20 @@ html, body {
   box-shadow: -2px 0 4px rgba(0, 0, 0, 0.15);
   overflow: hidden;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 无属性面板显示 */
+.no-property-panel {
+  width: 100%;
+  height: 100%;
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+  font-size: 14px;
 }
 
 /* 响应式设计 */

@@ -67,7 +67,7 @@ export function clearCanvas(canvasContext: CanvasContext): void {
   if (!canvasContext.isValid()) return;
 
   const canvas = canvasContext.getCanvas().value!;
-  const ctx = canvasContext.getContext().value!;
+    const ctx = canvasContext.getContext().value!;
   
   // 保存当前变换状态
   ctx.save();

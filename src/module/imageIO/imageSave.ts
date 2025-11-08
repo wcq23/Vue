@@ -15,7 +15,7 @@ export function saveImage(canvasContext: CanvasContext, format: 'png' | 'jpeg' |
     // 创建下载链接
     const link = document.createElement('a');
     
-    // 设置文件名
+    // 设置文件名 - 使用标准图像扩展名
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const filename = `edited-image-${timestamp}.${format}`;
     
